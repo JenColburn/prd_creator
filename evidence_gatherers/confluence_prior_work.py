@@ -12,7 +12,6 @@ a keyword-overlap heuristic mapped to Jennifer's calibrated confidence scale.
 Phase 5's synthesizer can re-score with judgment if needed.
 """
 
-import re
 from dataclasses import dataclass, field
 
 import requests
@@ -25,35 +24,7 @@ from config import (
     CONFLUENCE_BASE_URL,
     DEFAULT_CONFLUENCE_SPACES,
 )
-
-
-# Common English stopwords + PM-doc filler we don't want to query on.
-# Calibrated by hand to drop high-frequency low-signal terms. PM-specific
-# adds ("prd", "objective", "scope") and verb/adjective filler ("researching",
-# "experience", "comparable") cut the words that appear in nearly every PRD
-# scope statement without adding domain signal.
-STOPWORDS = {
-    "a", "an", "the", "and", "or", "but", "if", "then", "else", "for", "to",
-    "of", "in", "on", "at", "by", "with", "without", "from", "into", "onto",
-    "is", "are", "was", "were", "be", "been", "being", "have", "has", "had",
-    "do", "does", "did", "doing", "this", "that", "these", "those", "it",
-    "its", "as", "we", "our", "us", "you", "your", "they", "them", "their",
-    "can", "will", "would", "should", "could", "may", "might", "must",
-    "not", "no", "so", "such", "than", "very", "more", "less", "most",
-    "all", "any", "some", "each", "every", "other", "another",
-    "how", "when", "where", "why", "what", "which", "who", "whom",
-    "about", "around", "between", "across", "through", "during", "after",
-    "before", "above", "below", "under", "over",
-    # PM-doc filler that shows up in scope sentences without being domain signal
-    "prd", "problem", "objective", "scope", "research", "discovery",
-    "context", "background", "summary", "overview", "researching",
-    "teams", "team", "experience", "internal", "external", "comparable",
-    "industry", "norms", "specifically", "generating", "boundaries",
-    "tooling", "adoption", "friction", "platforms", "handoffs", "features",
-    "examining", "exploring", "understanding", "evaluating",
-}
-
-KEYWORD_PATTERN = re.compile(r"[A-Za-z][A-Za-z\-]{2,}")
+from evidence_gatherers._keywords import extract_keywords, stem
 
 
 @dataclass
@@ -73,21 +44,6 @@ def _auth() -> HTTPBasicAuth:
     return HTTPBasicAuth(JIRA_USERNAME, JIRA_API_TOKEN)
 
 
-def _extract_keywords(text: str, max_keywords: int = 8) -> list[str]:
-    """Lowercase, drop stopwords, take the first N distinct meaningful tokens."""
-    seen: set[str] = set()
-    out: list[str] = []
-    for match in KEYWORD_PATTERN.findall(text or ""):
-        token = match.lower()
-        if token in STOPWORDS or token in seen:
-            continue
-        seen.add(token)
-        out.append(token)
-        if len(out) >= max_keywords:
-            break
-    return out
-
-
 def _build_cql(keywords: list[str], spaces: list[str]) -> str:
     """Build a Confluence CQL query. Keywords joined with OR for recall;
     spaces filter caps the scope so search doesn't sprawl across the whole site."""
@@ -99,12 +55,6 @@ def _build_cql(keywords: list[str], spaces: list[str]) -> str:
         space_list = ",".join(spaces)
         return f'(space in ({space_list})) AND type = "page" AND ({keyword_clause})'
     return f'type = "page" AND ({keyword_clause})'
-
-
-def _stem(word: str) -> str:
-    """Strip trailing 's' so 'briefs' matches 'brief'. Pragmatic v1 stemmer —
-    no need for a real linguistic stemmer at this volume."""
-    return word.rstrip("s") if len(word) > 3 else word
 
 
 def _score_relevance(title: str, excerpt: str, keywords: list[str]) -> tuple[str, list[str]]:
@@ -130,7 +80,7 @@ def _score_relevance(title: str, excerpt: str, keywords: list[str]) -> tuple[str
         return "verify_required", []
 
     haystack = f"{title} {excerpt}".lower()
-    matched = [kw for kw in keywords if _stem(kw) in haystack]
+    matched = [kw for kw in keywords if stem(kw) in haystack]
     n = len(matched)
 
     if n >= 4:
@@ -156,7 +106,7 @@ def search_prior_work(
         limit: max results to return (Confluence CQL default cap is 25).
         spaces: list of Confluence space keys; defaults to DEFAULT_CONFLUENCE_SPACES.
     """
-    keywords = _extract_keywords(problem_area)
+    keywords = extract_keywords(problem_area)
     cql = _build_cql(keywords, spaces if spaces is not None else DEFAULT_CONFLUENCE_SPACES)
 
     resp = requests.get(

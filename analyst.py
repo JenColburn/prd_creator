@@ -1,8 +1,9 @@
 """
 PMDataAnalyst CLI — entry point.
 
-Phase 2 milestone: PRD → research plan → plan approval → Confluence prior-work
-search → print results. Still preview-only. No synthesis, no Confluence writes.
+Phase 3 milestone: PRD → research plan → plan approval → internal gather
+pipeline (Confluence prior-work + Feedback Processing + Jira ON board) →
+print combined evidence. Still preview-only. No synthesis, no Confluence writes.
 
 Usage:
     python analyst.py --prd <confluence-page-id>
@@ -15,7 +16,10 @@ import sys
 
 from prd_reader import fetch_prd_by_id
 from plan_generator import generate_plan, format_plan
+from evidence_gatherers import format_evidence
 from evidence_gatherers.confluence_prior_work import search_prior_work, format_prior_work
+from evidence_gatherers.feedback_reader import gather_feedback
+from evidence_gatherers.jira_searcher import search_jira
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -69,6 +73,14 @@ def main(argv: list[str] | None = None) -> int:
     print("\nSearching Confluence for prior work...")
     prior_work = search_prior_work(plan.scope)
     print(format_prior_work(prior_work))
+
+    print("\nGathering Feedback Processing evidence...")
+    feedback_evidence = gather_feedback(plan.scope)
+    print(format_evidence(feedback_evidence))
+
+    print("\nSearching Jira ON board...")
+    jira_evidence = search_jira(plan.scope)
+    print(format_evidence(jira_evidence))
 
     return 0
 

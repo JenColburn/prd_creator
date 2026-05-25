@@ -1,9 +1,10 @@
 """
 PMDataAnalyst CLI — entry point.
 
-Phase 3 milestone: PRD → research plan → plan approval → internal gather
-pipeline (Confluence prior-work + Feedback Processing + Jira ON board) →
-print combined evidence. Still preview-only. No synthesis, no Confluence writes.
+Phase 4 milestone: full gather pipeline — Confluence prior-work + Feedback
+Processing + Jira ON board + competitor scrape + Anthropic web_search.
+Gaps from every gatherer accumulate into `methodology_gaps` (seed for
+Phase 5's methodology appendix). Still preview-only.
 
 Usage:
     python analyst.py --prd <confluence-page-id>
@@ -16,10 +17,12 @@ import sys
 
 from prd_reader import fetch_prd_by_id
 from plan_generator import generate_plan, format_plan
-from evidence_gatherers import format_evidence
+from evidence_gatherers import format_evidence, Evidence
 from evidence_gatherers.confluence_prior_work import search_prior_work, format_prior_work
 from evidence_gatherers.feedback_reader import gather_feedback
 from evidence_gatherers.jira_searcher import search_jira
+from evidence_gatherers.competitor_scraper import scrape_competitors
+from evidence_gatherers.web_research import gather_web
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -70,6 +73,8 @@ def main(argv: list[str] | None = None) -> int:
         print("Plan rejected. Exiting.")
         return 1
 
+    methodology_gaps: list[str] = []
+
     print("\nSearching Confluence for prior work...")
     prior_work = search_prior_work(plan.scope)
     print(format_prior_work(prior_work))
@@ -77,10 +82,29 @@ def main(argv: list[str] | None = None) -> int:
     print("\nGathering Feedback Processing evidence...")
     feedback_evidence = gather_feedback(plan.scope)
     print(format_evidence(feedback_evidence))
+    methodology_gaps.extend(feedback_evidence.gaps)
 
     print("\nSearching Jira ON board...")
     jira_evidence = search_jira(plan.scope)
     print(format_evidence(jira_evidence))
+    methodology_gaps.extend(jira_evidence.gaps)
+
+    competitor_names = [c["name"] for c in plan.competitors]
+    print(f"\nScraping competitor pages ({len(competitor_names)} competitors)...")
+    competitor_evidence = scrape_competitors(competitor_names, plan.scope)
+    print(format_evidence(competitor_evidence))
+    methodology_gaps.extend(competitor_evidence.gaps)
+
+    print("\nRunning web research (Anthropic web_search)...")
+    web_evidence = gather_web(plan.scope, source_hints=plan.sources)
+    print(format_evidence(web_evidence))
+    methodology_gaps.extend(web_evidence.gaps)
+
+    if methodology_gaps:
+        print(f"\n═══ METHODOLOGY GAPS ({len(methodology_gaps)} total) ═══")
+        print("(Seeds the methodology appendix in Phase 5.)")
+        for i, g in enumerate(methodology_gaps, 1):
+            print(f"  {i}. {g}")
 
     return 0
 

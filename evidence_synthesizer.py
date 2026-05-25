@@ -249,11 +249,20 @@ def synthesize(
 
     tool_use_block = next(b for b in response.content if b.type == "tool_use")
     payload = tool_use_block.input
+
+    required = (
+        "market_context", "competitive_landscape", "data_findings",
+        "user_research_findings", "key_takeaways", "prd_section_proposals",
+    )
+    missing = [k for k in required if k not in payload]
+    if missing:
+        print(f"  [warn] synthesizer: schema-required fields missing from Claude response: {missing}")
+
     return SynthesisOutput(
-        market_context=payload["market_context"],
-        competitive_landscape=payload["competitive_landscape"],
-        data_findings=payload["data_findings"],
-        user_research_findings=payload["user_research_findings"],
-        key_takeaways=payload["key_takeaways"],
-        prd_section_proposals=payload["prd_section_proposals"],
+        market_context=payload.get("market_context", ""),
+        competitive_landscape=payload.get("competitive_landscape", []),
+        data_findings=payload.get("data_findings", []),
+        user_research_findings=payload.get("user_research_findings", []),
+        key_takeaways=payload.get("key_takeaways", []),
+        prd_section_proposals=payload.get("prd_section_proposals", {}),
     )

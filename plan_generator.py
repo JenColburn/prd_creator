@@ -140,11 +140,19 @@ def generate_plan(prd_text: str, prd_title: str = "") -> ResearchPlan:
 
     tool_use_block = next(b for b in response.content if b.type == "tool_use")
     payload = tool_use_block.input
+
+    # Defensive: Anthropic's tool-use schema enforcement is best-effort, not
+    # guaranteed. Surface a warning when a required field is missing rather
+    # than crashing — but log it so Phase 6 validation can see it.
+    missing = [k for k in ("scope", "sources", "competitors", "expected_gaps") if k not in payload]
+    if missing:
+        print(f"  [warn] plan_generator: schema-required fields missing from Claude response: {missing}")
+
     return ResearchPlan(
-        scope=payload["scope"],
-        sources=payload["sources"],
-        competitors=payload["competitors"],
-        expected_gaps=payload["expected_gaps"],
+        scope=payload.get("scope", ""),
+        sources=payload.get("sources", []),
+        competitors=payload.get("competitors", []),
+        expected_gaps=payload.get("expected_gaps", []),
     )
 
 

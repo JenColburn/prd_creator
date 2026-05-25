@@ -1,10 +1,8 @@
 """
 PMDataAnalyst CLI — entry point.
 
-Phase 1 milestone: happy path runs end-to-end as a no-op. The CLI accepts a
-PRD page ID, fetches the page via Confluence, prints the title and space key,
-exits cleanly. No plan generation, no evidence gathering, no synthesis yet —
-those land in Phases 2–5.
+Phase 2 milestone: PRD → research plan → plan approval → Confluence prior-work
+search → print results. Still preview-only. No synthesis, no Confluence writes.
 
 Usage:
     python analyst.py --prd <confluence-page-id>
@@ -16,6 +14,8 @@ import argparse
 import sys
 
 from prd_reader import fetch_prd_by_id
+from plan_generator import generate_plan, format_plan
+from evidence_gatherers.confluence_prior_work import search_prior_work, format_prior_work
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -43,11 +43,33 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def _confirm_plan(auto_approve: bool) -> bool:
+    if auto_approve:
+        print("[--auto-approve] Skipping plan approval prompt.")
+        return True
+    answer = input("\nApprove this plan? [y/N] ").strip().lower()
+    return answer in ("y", "yes")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+
     prd = fetch_prd_by_id(args.prd)
     print(f"PRD: {prd['title']}")
-    print(f"Space: {prd['space_key']}")
+    print(f"Space: {prd['space_key']}\n")
+
+    print("Generating research plan...")
+    plan = generate_plan(prd["content"], prd_title=prd["title"])
+    print(format_plan(plan))
+
+    if not _confirm_plan(args.auto_approve):
+        print("Plan rejected. Exiting.")
+        return 1
+
+    print("\nSearching Confluence for prior work...")
+    prior_work = search_prior_work(plan.scope)
+    print(format_prior_work(prior_work))
+
     return 0
 
 

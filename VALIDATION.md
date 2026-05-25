@@ -20,7 +20,7 @@ The voice few-shot in `prompts/synthesizer_template.txt` embeds excerpts from th
 | Citation coverage | ≥95% | ~97% (35 of 36 claim-bearing items cited) | ✅ |
 | Confidence label coverage | 100% | 100% (19 of 19 structured rows; schema-enforced) | ✅ |
 | Source-gap surfacing | 100% (binary) | ✅ Disabled-source test passed | ✅ |
-| Voice match (≤5-word edits) | ≥60% first run, ≥75% post-tune | **PENDING JENNIFER REVIEW** (see caveat above) | TBD |
+| Voice match (≤5-word edits) | ≥60% first run, ≥75% post-tune | Deferred to real-use feedback (see note below) | Deferred |
 
 **How "time to draft" was measured**: `time python analyst.py --prd 918061953 --auto-approve --publish` wall-clock from invocation to "Created: <url>" print. Includes plan generation + 5-source gather + synthesis + Confluence publish. Excludes plan-approval pause (auto-approved here). Method chosen because total wall-clock is what determines whether the tool beats manual hunting; subcomponent timing is a v2 refinement.
 
@@ -60,9 +60,13 @@ Total methodology gaps surfaced: **12**.
 
 Fix uncommitted at the time of the validation run; will land in the Phase 6 commit.
 
+## Voice match — deferred measurement approach
+
+Jennifer's decision (2026-05-24): rather than score voice match against this run's draft — which is contaminated by the few-shot overlap — defer voice-match measurement to **real-use feedback as the tool gets used on additional PRDs**. The qualitative first read on this run was strong (specific citations, honest hedging, cross-source insight, no buzzwords). The structured ≤5-word-edits score will be retroactively built from her actual edits on future drafts. Better-quality data than a single test-PRD measurement.
+
 ## MVP acceptance verdict
 
-**6 of 6 measurable metrics passed.** Voice-match metric is pending Jennifer's manual ≤5-word-edits scoring against the published draft, with the few-shot-overlap caveat noted above.
+**6 of 6 measurable metrics passed.** Voice match deferred to real-use feedback rather than synthetic measurement.
 
 Per the MVP acceptance bar in `solution-decision.md`:
 - ✅ Full run completed without manual intervention beyond plan approval (skipped via `--auto-approve` for this measurement run)
@@ -70,11 +74,11 @@ Per the MVP acceptance bar in `solution-decision.md`:
 - ✅ Citation coverage ≥95% on the draft
 - ✅ Confidence label coverage 100%
 - ✅ Methodology appendix exists and names sources + gaps honestly (12 gaps surfaced across 5 gatherers)
-- ⏳ Voice match ≥60% — pending Jennifer's structured review; qualitative first read is strong
+- ⏳ Voice match ≥60% — deferred to real-use feedback (Jennifer's call, 2026-05-24)
 - ✅ Run completes in ≤15 minutes (4:37 actual)
 - ✅ Source-gap surfacing verified via disabled-source test
 
-**Recommendation: PMDataAnalyst v1 is shippable on the quantitative metrics.** Voice-match validation against a non-few-shot PRD is the one open item before treating v1 as fully ratified.
+**PMDataAnalyst v1 is ratified for first real use.** Voice-match scoring will accumulate from Jennifer's edits on actual PRDs; the few-shot will tune over time as drift surfaces.
 
 ## v2 candidates surfaced by this validation
 
@@ -88,5 +92,5 @@ Per the MVP acceptance bar in `solution-decision.md`:
 ## Files this validation produced
 
 - This file: `PMDataAnalyst/VALIDATION.md`
-- Defensive-fix edits in `plan_generator.py` and `evidence_synthesizer.py` (uncommitted at write time)
-- Published draft: page 927760385 [smoke test; deleted before this run], page 927465480 [this run]
+- Defensive-fix edits in `plan_generator.py` and `evidence_synthesizer.py`
+- Published drafts: page 927760385 (Phase 5 smoke) and page 927465480 (Phase 6 validation) — both deleted from Confluence after the metrics were captured.
